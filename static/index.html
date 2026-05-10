@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buckshot Roulette - Ассистент</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Buckshot Roulette Assistant</h1>
+        
+        <!-- Модальное окно авторизации -->
+        <div id="authModal" class="modal">
+            <div class="modal-content">
+                <div class="auth-tabs">
+                    <button class="tab-btn active" onclick="switchTab('login')">Вход</button>
+                    <button class="tab-btn" onclick="switchTab('register')">Регистрация</button>
+                </div>
+                
+                <!-- Форма входа -->
+                <div id="loginForm" class="auth-form active">
+                    <h3>Вход в аккаунт</h3>
+                    <input type="text" id="loginUsername" placeholder="Имя пользователя">
+                    <input type="password" id="loginPassword" placeholder="Пароль">
+                    <div id="login2faSection" style="display: none;">
+                        <input type="text" id="login2faCode" placeholder="Код 2FA">
+                    </div>
+                    <button onclick="auth.login()" class="primary">Войти</button>
+                    <div id="loginError" class="error-message"></div>
+                </div>
+                
+                <!-- Форма регистрации -->
+                <div id="registerForm" class="auth-form">
+                    <h3>Регистрация</h3>
+                    <input type="text" id="regUsername" placeholder="Имя пользователя">
+                    <input type="email" id="regEmail" placeholder="Email">
+                    <input type="password" id="regPassword" placeholder="Пароль">
+                    <button onclick="auth.register()" class="primary">Зарегистрироваться</button>
+                    <div id="regError" class="error-message"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Панель пользователя -->
+        <div id="userPanel" style="display: none;">
+            <div class="user-info">
+                <span>👤 <span id="username"></span></span>
+                <button onclick="auth.logout()" class="logout-btn">Выйти</button>
+            </div>
+            
+            <!-- Настройки 2FA -->
+            <div class="twofa-section">
+                <button id="setup2faBtn" onclick="twofa.setup()" class="secondary">Настроить 2FA</button>
+                <div id="twofaStatus"></div>
+            </div>
+        </div>
+
+        <!-- Модальное окно настройки 2FA -->
+        <div id="twofaModal" class="modal">
+            <div class="modal-content">
+                <h3>Настройка двухфакторной аутентификации</h3>
+                <div id="twofaSetupContent">
+                    <p>1. Установите Google Authenticator или аналогичное приложение</p>
+                    <p>2. Отсканируйте QR-код:</p>
+                    <div id="qrCode"></div>
+                    <p>3. Или введите секретный ключ:</p>
+                    <code id="secretKey"></code>
+                    <p>4. Введите код из приложения:</p>
+                    <input type="text" id="verifyCode" placeholder="6-значный код">
+                    <button onclick="twofa.verify()" class="primary">Подтвердить</button>
+                    <div id="backupCodes" style="display: none;">
+                        <p>Сохраните резервные коды:</p>
+                        <pre id="codesList"></pre>
+                        <button onclick="twofa.complete()" class="primary">Завершить</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Остальной контент игры (скрыт до авторизации) -->
+        <div id="gameContent" style="display: none;">
+            <p class="description">Вносите то, что происходит в игре — ассистент отслеживает состояние ствола и считает шансы</p>
+            
+            <!-- Настройка начального состояния -->
+            <div class="setup-section">
+                <h2>Настройка ствола</h2>
+                <div class="setup-controls">
+                    <div class="input-group">
+                        <label>Всего патронов:</label>
+                        <input type="number" id="total" min="1" max="12" value="8">
+                    </div>
+                    <div class="input-group">
+                        <label>Боевых патронов:</label>
+                        <input type="number" id="live" min="0" max="12" value="4">
+                    </div>
+                    <button id="newGameBtn" class="primary">Начать новую игру</button>
+                </div>
+                <div class="note">Подсказка: в Buckshot Roulette стандартно 8 патронов, из них 4 боевых и 4 холостых</div>
+            </div>
+
+            <!-- Информация о текущей игре -->
+            <div class="game-info" id="gameInfo" style="display: none;">
+                <div class="game-id">Игра: <span id="gameId">-</span></div>
+            </div>
+
+            <!-- Текущее состояние ствола -->
+            <div class="state-section">
+                <h2>Состояние ствола</h2>
+                <div class="ammo-visual" id="ammoVisual"></div>
+                <div class="stats-cards">
+                    <div class="stat-card live">
+                        <span class="stat-value" id="liveCount">4</span>
+                        <span class="stat-label">Боевых</span>
+                    </div>
+                    <div class="stat-card blank">
+                        <span class="stat-value" id="blankCount">4</span>
+                        <span class="stat-label">Холостых</span>
+                    </div>
+                    <div class="stat-card total">
+                        <span class="stat-value" id="totalCount">8</span>
+                        <span class="stat-label">Всего</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Вероятность следующего выстрела -->
+            <div class="probability-section">
+                <div class="probability-card">
+                    <div class="probability-label">ВЕРОЯТНОСТЬ БОЕВОГО</div>
+                    <div class="probability-value" id="probability">50.0%</div>
+                    <div class="probability-note">при следующем выстреле</div>
+                </div>
+            </div>
+
+            <!-- Кнопки действий -->
+            <div class="actions-section">
+                <h2>Что произошло в игре?</h2>
+                <div class="actions-grid">
+                    <button id="shootLiveBtn" class="action-btn live-action">ВЫСТРЕЛИЛ → БОЕВОЙ</button>
+                    <button id="shootBlankBtn" class="action-btn blank-action">ВЫСТРЕЛИЛ → ХОЛОСТОЙ</button>
+                    <button id="phoneBtn" class="action-btn phone-action">ИСПОЛЬЗОВАЛ ТЕЛЕФОН</button>
+                    <button id="sawBtn" class="action-btn saw-action">ИСПОЛЬЗОВАЛ ПИЛУ</button>
+                </div>
+            </div>
+
+            <!-- Панель телефона -->
+            <div id="phonePanel" class="phone-panel hidden">
+                <h3>Что показал телефон?</h3>
+                <div class="phone-controls">
+                    <div class="input-group">
+                        <label>Позиция патрона (0 - первый в стволе):</label>
+                        <input type="number" id="phonePosition" min="0" max="7" value="0">
+                    </div>
+                    <div class="phone-buttons">
+                        <button id="phoneLiveBtn" class="small-btn live">Боевой</button>
+                        <button id="phoneBlankBtn" class="small-btn blank">Холостой</button>
+                    </div>
+                </div>
+                <div class="note">Телефон показывает тип патрона на выбранной позиции</div>
+            </div>
+
+            <!-- История действий -->
+            <div class="history-section">
+                <h2>История ходов</h2>
+                <div id="historyList" class="history-list">
+                    <div class="history-empty">Пока ничего не произошло. Начните игру!</div>
+                </div>
+                <button id="clearHistoryBtn" class="secondary small">Очистить историю</button>
+            </div>
+        </div>
+
+        <!-- Статус подключения к API -->
+        <div class="api-status">
+            <span id="apiStatus">Проверка подключения...</span>
+        </div>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,99 @@
+from app import db
+from flask_login import UserMixin
+from datetime import datetime
+import pyotp
+import qrcode
+from io import BytesIO
+import base64
+
+class User(UserMixin, db.Model):
+    __tablename__ = 'users'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(30), unique=True, nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password_hash = db.Column(db.String(200), nullable=False)
+    
+    # 2FA поля
+    two_factor_secret = db.Column(db.String(32), nullable=True)
+    two_factor_enabled = db.Column(db.Boolean, default=False)
+    backup_codes = db.Column(db.Text, nullable=True)  # JSON строка с резервными кодами
+    
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    last_login = db.Column(db.DateTime)
+    
+    def enable_2fa(self):
+        """Включение 2FA для пользователя"""
+        if not self.two_factor_secret:
+            self.two_factor_secret = pyotp.random_base32()
+        self.two_factor_enabled = True
+        db.session.commit()
+        return self.two_factor_secret
+    
+    def disable_2fa(self):
+        """Отключение 2FA"""
+        self.two_factor_enabled = False
+        db.session.commit()
+    
+    def verify_2fa(self, code):
+        """Проверка 2FA кода"""
+        if not self.two_factor_enabled or not self.two_factor_secret:
+            return False
+        
+        totp = pyotp.TOTP(self.two_factor_secret)
+        
+        # Проверяем обычный код
+        if totp.verify(code):
+            return True
+        
+        # Проверяем резервные коды
+        if self.backup_codes:
+            import json
+            codes = json.loads(self.backup_codes)
+            if code in codes:
+                codes.remove(code)
+                self.backup_codes = json.dumps(codes)
+                db.session.commit()
+                return True
+        
+        return False
+    
+    def get_2fa_qr_code(self):
+        """Генерация QR кода для Google Authenticator"""
+        if not self.two_factor_secret:
+            self.two_factor_secret = pyotp.random_base32()
+            db.session.commit()
+        
+        totp = pyotp.TOTP(self.two_factor_secret)
+        uri = totp.provisioning_uri(
+            name=self.email,
+            issuer_name="Buckshot Roulette"
+        )
+        
+        # Генерация QR кода
+        qr = qrcode.QRCode(version=1, box_size=10, border=5)
+        qr.add_data(uri)
+        qr.make(fit=True)
+        
+        img = qr.make_image(fill_color="black", back_color="white")
+        
+        # Конвертация в base64
+        buffered = BytesIO()
+        img.save(buffered, format="PNG")
+        img_str = base64.b64encode(buffered.getvalue()).decode()
+        
+        return f"data:image/png;base64,{img_str}"
+    
+    def generate_backup_codes(self):
+        """Генерация резервных кодов"""
+        import json
+        import secrets
+        
+        codes = [secrets.token_hex(4).upper() for _ in range(10)]
+        self.backup_codes = json.dumps(codes)
+        db.session.commit()
+        return codes
+
+# Функция для создания таблиц
+def init_auth_db():
+    db.create_all()
