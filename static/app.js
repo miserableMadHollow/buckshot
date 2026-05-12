@@ -117,6 +117,9 @@ class BuckshotAssistant {
         }
     }
     
+    
+
+    
     async refreshGameState() {
         if (!this.currentGameId) return;
         
@@ -147,7 +150,7 @@ class BuckshotAssistant {
             this.renderChamber(game.known_mask, game.remaining);
             
             if (game.status === 'finished') {
-                this.addToHistory('🏁 Игра окончена! Магазин пуст.', 'system');
+                this.addToHistory('Игра окончена! Магазин пуст.', 'system');
             }
             
         } catch (error) {

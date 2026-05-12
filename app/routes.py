@@ -263,6 +263,49 @@ def get_game(game_id):
     '''
 
 
+@api_bp.route('/game/<game_id>/analyze', methods=['GET'])
+@login_required
+def analyze_with_cpp(game_id):
+    
+    game = GameSession.query.get(game_id)
+    if not game:
+        return jsonify({'error': 'Game not found'}), 404
+    
+    # C++ аналитика
+    cpp_analysis = {
+        # простая вероятность (уже используется)
+        'simple_probability': game.current_probability,
+        
+        # Монте-Карло симуляция следующего выстрела
+        'monte_carlo_single': cpp_prob.simulate_shot(
+            game.live_remaining, 
+            game.blank_remaining
+        ),
+        
+        # предсказание следующих 5 выстрелов
+        'next_shots_prediction': cpp_prob.simulate_burst(
+            game.live_remaining,
+            game.blank_remaining,
+            min(5, game.remaining)
+        ),
+        
+        # статистика по 10000 симуляций
+        'statistics': cpp_prob.get_statistics(
+            game.live_remaining,
+            game.blank_remaining,
+            10000
+        ),
+        
+        # 5. Информация о производительности
+        'info': {
+            'module': 'C++ (libprobability.so)',
+            'calculation_method': 'Native code with Monte Carlo'
+        }
+    }
+    
+    return jsonify(cpp_analysis)
+
+
 # выстрел
 @api_bp.route('/game/<game_id>/shoot', methods=['POST'])
 def shoot(game_id):

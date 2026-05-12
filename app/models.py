@@ -2,6 +2,8 @@
 from app import db
 from datetime import datetime
 import json
+from app.cpp_probability import cpp_prob
+
 
 class GameSession(db.Model):
     __tablename__ = 'game_sessions'
@@ -65,12 +67,26 @@ class GameSession(db.Model):
     
     @property
     def current_probability(self):
+        
         if self.remaining == 0:
             return 0.0
-        total_unknown = self.live_remaining + self.blank_remaining
-        if total_unknown == 0:
-            return 0.0
-        return (self.live_remaining / total_unknown) * 100
+        
+        return cpp_prob.calculate_probability(
+            self.live_remaining, 
+            self.blank_remaining
+        )
+    
+    @property
+    def cpp_monte_carlo(self):
+        
+        if self.remaining == 0:
+            return {'live': 0, 'blank': 0}
+        
+        return cpp_prob.simulate_burst(
+            self.live_remaining,
+            self.blank_remaining,
+            min(10, self.remaining)  # максимум 10 выстрелов
+        )
 
 
 class GameAction(db.Model):
