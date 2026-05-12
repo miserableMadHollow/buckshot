@@ -296,7 +296,7 @@ class BuckshotAssistant {
         container.innerHTML = '';
         
         if (remaining === 0) {
-            container.innerHTML = '<div style="text-align:center; width:100%;">🔫 СТВОЛ ПУСТ</div>';
+            container.innerHTML = '<div style="text-align:center; width:100%;">СТВОЛ ПУСТ</div>';
             return;
         }
         

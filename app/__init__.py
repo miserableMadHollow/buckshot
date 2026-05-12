@@ -47,7 +47,14 @@ def create_app():
         return send_from_directory(app.static_folder, path)
     
     with app.app_context():
-        db.create_all()
-        print("База данных инициализирована")
+        from sqlalchemy import inspect
+        inspector = inspect(db.engine)
+        
+        # Проверяем, существуют ли таблицы
+        if not inspector.has_table('users'):
+            db.create_all()
+            print("база данных инициализирована")
+        else:
+            print("База данных уже существует")
     
     return app

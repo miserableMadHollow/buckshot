@@ -2,6 +2,7 @@ from flask import Blueprint, request, jsonify, session
 from app import db, login_required
 from app.auth import User
 from datetime import datetime
+from app.models import GameSession, GameAction
 import uuid
 import random
 
@@ -115,7 +116,6 @@ def verify_2fa():
 
 # ============= ИГРОВЫЕ МАРШРУТЫ =============
 
-from app.models import GameSession, GameAction
 
 @api_bp.route('/health', methods=['GET'])
 def health():
